@@ -395,7 +395,7 @@ namespace IIMS {
     return h('button', Object.assign({ class: 'btn ' + (kind || ''), onclick: onClick }, attrs || {}), iconName ? icon(iconName, 16) : null, label);
   }
   export function planned(title: string, phase: string, refs?: string | null, items?: string[] | null): HTMLDivElement {
-    return h('div', { class: 'planned' }, icon('clock', 34), h('h2', null, title), h('div', null, `Planned for ${phase}. Not part of this build yet.`),
+    return h('div', { class: 'planned' }, icon('clock', 34), h('h2', null, title), h('div', null, `Not available in this version; planned for ${phase}.`),
       refs ? h('div', { class: 'mono', style: { marginTop: '6px' } }, 'SRS: ' + refs) : null, items ? h('ul', null, items.map((i) => h('li', null, i))) : null);
   }
   /** Save data as a file (strings as-is, anything else as pretty JSON). */
@@ -728,7 +728,7 @@ namespace IIMS {
     document.body.appendChild(h('div', { class: 'app' },
       h('aside', { class: 'side' },
         h('div', { class: 'brand' }, h('div', { class: 'brand-logo' }, icon('cow', 24)), h('div', null, h('div', { class: 'brand-name' }, 'Livestock IIMS'), h('div', { class: 'brand-sub' }, cfg.brandSub || 'Integrated Information & Management System'))),
-        nav, h('div', { class: 'side-foot' }, `IIMS ${cfg.system} · Phase 1–2 build`)),
+        nav, h('div', { class: 'side-foot' }, `Livestock IIMS · ${cfg.system}`)),
       h('header', { class: 'top' }, h('span', { class: 'top-sys' }, cfg.system), h('span', { class: 'top-div' }), pageTitle,
         h('div', { class: 'top-right' }, statusEl, clock, h('div', { class: 'menu' }, menuBtn, list))),
       main));

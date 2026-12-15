@@ -48,7 +48,7 @@
       kpi('Needs Review', fmt.num(fwd.review || 0), 'alert', fwd.review ? 'red' : 'pink', 'Unmatched / ambiguous tags')));
     const hs = hourly(st.series, 24);
     const live = h('div');
-    const renderLive = (rows: Row[]) => I.clear(live).appendChild(table(EVENT_COLS.slice(0, 5).concat([EVENT_COLS[6]]), rows, { empty: 'No readings yet. Start the device simulator: npm run simulate' }));
+    const renderLive = (rows: Row[]) => I.clear(live).appendChild(table(EVENT_COLS.slice(0, 5).concat([EVENT_COLS[6]]), rows, { empty: 'No readings yet. Connect a device or gateway to POST /api/cps/events (see Devices).' }));
     renderLive(st.latest);
     const latest: Row[] = st.latest.slice();
     const lw = st.latestWeight; const lt = st.latestTemp;
@@ -163,8 +163,8 @@
         h('div', null, I.icon('chip'), h('span', { class: 'grow' }, 'Field devices → CPS acquisition API'), badge('REST /api/cps/acquisition', 'info')),
         h('div', null, I.icon('swap'), h('span', { class: 'grow' }, 'CPS → MES official weight records'), badge(fwd.pending ? `${fwd.pending} buffered` : 'Synced', fwd.pending ? 'warn' : 'good')),
         h('div', null, I.icon('wifi'), h('span', { class: 'grow' }, 'Live updates to clients'), badge('WebSocket /ws', 'good')),
-        h('div', null, I.icon('brain'), h('span', { class: 'grow' }, 'AI inference (vision, health)'), badge('Phase 4', 'idle')))),
-      panel('Supported interfaces', 'gear', h('p', { class: 'muted', style: { margin: 0 } }, 'Devices or gateways submit readings over HTTP/JSON on the LAN with a stable event_uid, so retries never duplicate data. Serial (RS232/RS485), Modbus, Bluetooth and MQTT devices connect through a local gateway that converts to this API; protocol drivers are Phase 4 (CPS-07).'))));
+        h('div', null, I.icon('brain'), h('span', { class: 'grow' }, 'AI inference (vision, health)'), badge('Planned', 'idle')))),
+      panel('Supported interfaces', 'gear', h('p', { class: 'muted', style: { margin: 0 } }, 'Devices or gateways submit readings over HTTP/JSON on the LAN with a stable event_uid, so retries never duplicate data. Serial (RS232/RS485), Modbus, Bluetooth and MQTT devices connect through a local gateway that converts to this API; native protocol drivers are planned (CPS-07).'))));
   }
   async function deviceForm(d?: Row) {
     const meta = await get('/cps/meta');
@@ -199,12 +199,12 @@
       { id: 'dashboard', label: 'CPS Dashboard', icon: 'home', render: dashboard },
       { id: 'identification', label: 'Animal Identification', icon: 'tag', render: identification },
       { id: 'weight', label: 'Weight & Conformation', icon: 'scale', render: eventsPage('Weight Data', 'scale', 'Scale readings; matched weights become official MES records, unmatched ones wait for an operator', { type: 'weight' }) },
-      { id: 'feeding', label: 'Feeding Data', icon: 'feed', render: eventsPage('Feeding Data', 'feed', 'Feed delivery and consumption readings (prescription tracking arrives with MES feeding in Phase 2)', { type: 'feed_amount' }) },
-      { id: 'health', label: 'Health & Veterinary', icon: 'heart', render: eventsPage('Health Sensor Data', 'heart', 'Temperature and activity readings. Early-warning models are Phase 3; AI results will always need veterinary approval.', { type: 'temperature' }) },
-      { id: 'production', label: 'Production Data', icon: 'chart', tag: 'P3', render: plannedPage('Production Data Capture', 'chart', 'Phase 3', 'CPS-05', ['Physical production event capture and validation (milk meters, egg counters, etc.)']) },
+      { id: 'feeding', label: 'Feeding Data', icon: 'feed', render: eventsPage('Feeding Data', 'feed', 'Feed delivery and consumption readings (forwarded to MES feeding records)', { type: 'feed_amount' }) },
+      { id: 'health', label: 'Health & Veterinary', icon: 'heart', render: eventsPage('Health Sensor Data', 'heart', 'Temperature and activity readings. Tagged readings are forwarded to MES, where the health screen flags animals; alerts always need veterinary review.', { type: 'temperature' }) },
+      { id: 'production', label: 'Production Data', icon: 'chart', render: plannedPage('Production Data Capture', 'chart', 'a later release', 'CPS-05', ['Physical production event capture and validation (milk meters, egg counters, etc.)']) },
       { id: 'acquisition', label: 'Data Acquisition', icon: 'db', render: acquisition },
       { id: 'devices', label: 'Devices & Integration', icon: 'chip', render: devicesPage },
-      { id: 'settings', label: 'Settings', icon: 'gear', tag: 'P4', render: plannedPage('CPS Settings', 'gear', 'Phase 4', 'CPS-09', ['Device drivers and polling', 'Inference configuration', 'Communication parameters']) }
+      { id: 'settings', label: 'Settings', icon: 'gear', render: plannedPage('CPS Settings', 'gear', 'a later release', 'CPS-09', ['Device drivers and polling', 'Inference configuration', 'Communication parameters']) }
     ]
   });
 })();

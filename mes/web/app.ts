@@ -322,7 +322,7 @@
     });
   }
 
-  // ================================================================== Phase 2 shared helpers
+  // ================================================================== Shared helpers (nutrition, breeding, health)
   const P2_KIND: Record<string, string> = { draft: 'warn', approved: 'good', rejected: 'bad', superseded: 'idle', optimal: 'good', infeasible: 'bad', unbounded: 'bad', current: 'good', archived: 'idle', active: 'good', inactive: 'idle', clear: 'good', carrier: 'warn', affected: 'bad',
     pending: 'warn', recorded: 'info', open: 'warn', released: 'good', confirmed: 'bad', dismissed: 'idle', pregnant: 'good', not_pregnant: 'idle', calved: 'good', aborted: 'bad' };
   const st = (s: string | null | undefined) => badge(s ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(/_/g, ' ') : '–', (s && P2_KIND[s]) || 'idle');
@@ -1933,7 +1933,7 @@
       out.appendChild(pager(r.total, r.page, r.pageSize, (p) => { q.page = p; load(); }));
     };
     el.appendChild(panel('Measurement Records', 'scale', out));
-    el.appendChild(h('div', { style: { marginTop: '16px' } }, I.planned('Conformation scoring & growth models', 'Phase 3–4', 'MES-07, VIS-02, VIS-03', ['Body dimensions and conformation scores', 'Gompertz / Richards / Logistic growth curves', 'Calibrated vision measurement'])));
+    el.appendChild(h('div', { style: { marginTop: '16px' } }, I.planned('Conformation scoring & growth models', 'a later release', 'MES-07, VIS-02, VIS-03', ['Body dimensions and conformation scores', 'Gompertz / Richards / Logistic growth curves', 'Calibrated vision measurement'])));
     await load();
     I.on('mes.weight', () => load());
   }
@@ -2008,7 +2008,7 @@
     el.appendChild(h('div', { class: 'grid g-21' },
       panel('Report Exports', 'file', h('div', { class: 'list-rows' }, items.map((it) => h('div', null, h('div', { class: 'grow' }, h('b', null, it[0]), h('div', { class: 'muted' }, it[1])), btn('CSV', 'download', () => it[2]().catch((e: Error) => toast(e.message, 'bad')), 'small'))))),
       panel('Period (movement report)', 'clock', h('div', { class: 'filters' }, h('div', { class: 'field' }, h('label', null, 'From'), from), h('div', { class: 'field' }, h('label', null, 'To'), to)))));
-    el.appendChild(h('div', { class: 'mt' }, I.planned('Reproduction, nutrition, health and quality-control reports', 'Phase 2–3', 'MES-09')));
+    el.appendChild(h('div', { class: 'mt' }, I.planned('Reproduction, nutrition, health and quality-control reports', 'a later release', 'MES-09')));
   }
 
   I.boot({

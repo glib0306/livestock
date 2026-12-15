@@ -15,3 +15,4 @@ INITIAL_ADMIN_PASSWORD.txt
 *.log
 Thumbs.db
 .DS_Store
+server/iims.config.json

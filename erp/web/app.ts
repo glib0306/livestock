@@ -133,7 +133,7 @@
       panel('Livestock by Species', 'cow', table([{ label: 'Species', key: 'species' }, { label: 'Head', render: (r) => fmt.num(r.n), num: true }, { label: 'Share', render: (r) => fmt.pct(total ? r.n / total : 0), num: true }], d.bySpecies as Row[], { empty: 'No livestock' })),
       panel('Distribution by Farm', 'farm', byFarm.length ? h('div', { class: 'list-rows' }, byFarm.map((f) => h('div', null, h('span', { style: { width: '40%' } }, f.farm),
         h('div', { class: 'meter grow' }, h('i', { style: { width: (total ? (f.n / total) * 100 : 0) + '%' } })), h('span', { class: 'num', style: { width: '90px', textAlign: 'right' } }, `${fmt.num(f.n)} (${fmt.pct(total ? f.n / total : 0)})`)))) : h('div', { class: 'empty' }, 'No livestock'))));
-    el.appendChild(h('div', { class: 'mt' }, I.planned('Population and production forecasts', 'Phase 3', 'ERP-03, AI-01')));
+    el.appendChild(h('div', { class: 'mt' }, I.planned('Population and production forecasts', 'a later release', 'ERP-03, AI-01')));
   }
 
   // ================================================================== Feed & material
@@ -161,7 +161,7 @@
     render(items);
     el.appendChild(h('div', { class: 'grid g-12' }, panel('Feed Stock by Category (t)', 'chart', I.donut(byCat, fmt.num(tonnes, 1) + ' t', 'Total')),
       panel('Stock Details', 'log', h('div', null, h('div', { class: 'filters' }, q, btn('Export CSV', 'download', () => I.csv('stock.csv', ['code', 'name', 'category', 'unit', 'stock_qty', 'unit_price', 'value', 'reorder_level', 'lot', 'expiry'].map((k) => ({ key: k, label: k })), items))), listEl))));
-    el.appendChild(h('div', { class: 'mt' }, I.planned('Feed formulation, prescriptions and demand prediction', 'Phase 2–3', 'ERP-04, NUT-02, AI-01')));
+    el.appendChild(h('div', { class: 'mt' }, I.planned('Feed formulation, prescriptions and demand prediction', 'a later release', 'ERP-04, NUT-02, AI-01')));
   }
   function itemForm(i: Row | null, meta: Row) {
     const fields: (Field | null)[] = [{ name: 'code', label: 'Item code', required: true }, { name: 'name', label: 'Item name', required: true },
@@ -202,11 +202,11 @@
       { id: 'farms', label: 'Farm Management', icon: 'farm', render: farms },
       { id: 'livestock', label: 'Livestock Overview', icon: 'cow', render: livestock },
       { id: 'feed', label: 'Feed & Material', icon: 'box', render: feed },
-      { id: 'procurement', label: 'Procurement', icon: 'cart', tag: 'P2+', render: plannedPage('Procurement', 'cart', 'a later phase', 'ERP-05', ['Purchase orders, receiving and suppliers', 'Receipts post stock movements to Feed & Material']) },
-      { id: 'sales', label: 'Sales & Marketing', icon: 'bag', tag: 'P2+', render: plannedPage('Sales & Marketing', 'bag', 'a later phase', 'ERP-06', ['Sales orders linked to MES sale events', 'Pricing and profitability']) },
-      { id: 'finance', label: 'Finance & Accounting', icon: 'dollar', tag: 'P2+', render: plannedPage('Finance & Accounting', 'dollar', 'a later phase', 'ERP-07', ['Financial records and production costs', 'Anomaly detection']) },
-      { id: 'hr', label: 'Human Resources', icon: 'users', tag: 'P2+', render: plannedPage('Human Resources', 'users', 'a later phase', 'ERP-08', ['Staff, assignments and scheduling']) },
-      { id: 'reports', label: 'Reports', icon: 'file', tag: 'P2+', render: plannedPage('ERP Reports', 'file', 'a later phase', 'ERP-09', ['Local business intelligence and approved report export']) }
+      { id: 'procurement', label: 'Procurement', icon: 'cart', render: plannedPage('Procurement', 'cart', 'a later release', 'ERP-05', ['Purchase orders, receiving and suppliers', 'Receipts post stock movements to Feed & Material']) },
+      { id: 'sales', label: 'Sales & Marketing', icon: 'bag', render: plannedPage('Sales & Marketing', 'bag', 'a later release', 'ERP-06', ['Sales orders linked to MES sale events', 'Pricing and profitability']) },
+      { id: 'finance', label: 'Finance & Accounting', icon: 'dollar', render: plannedPage('Finance & Accounting', 'dollar', 'a later release', 'ERP-07', ['Financial records and production costs', 'Anomaly detection']) },
+      { id: 'hr', label: 'Human Resources', icon: 'users', render: plannedPage('Human Resources', 'users', 'a later release', 'ERP-08', ['Staff, assignments and scheduling']) },
+      { id: 'reports', label: 'Reports', icon: 'file', render: plannedPage('ERP Reports', 'file', 'a later release', 'ERP-09', ['Local business intelligence and approved report export']) }
     ]
   });
 })();

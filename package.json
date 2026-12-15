@@ -1,8 +1,8 @@
 {
   "name": "livestock-iims",
-  "version": "2.0.0-phase2",
+  "version": "2.0.0",
   "private": true,
-  "description": "Livestock IIMS 2.0 - offline ERP / MES / CPS on a local server (Phase 1)",
+  "description": "Livestock IIMS 2.0 - offline ERP / MES / CPS on a local server",
   "main": "server/dist/server/src/index.js",
   "engines": {
     "node": ">=12.22"
@@ -14,10 +14,10 @@
     "start": "node server/dist/server/src/index.js",
     "pretest": "npm run build",
     "test": "node server/dist/server/test/run.js",
-    "preseed": "npm run build",
-    "seed": "node server/dist/server/scripts/seed-demo.js",
-    "presimulate": "npm run build",
-    "simulate": "node server/dist/server/scripts/device-simulator.js"
+    "test:mysql": "node -e \"process.env.IIMS_TEST_DB='mysql';require('./server/dist/server/test/run.js')\"",
+    "pretest:mysql": "npm run build",
+    "presetup:mysql": "npm run build",
+    "setup:mysql": "node server/dist/server/scripts/setup-mysql.js"
   },
   "dependencies": {
     "express": "4.22.3",

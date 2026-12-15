@@ -2,6 +2,7 @@
 // Runs the compiled suites next to this file: server/dist/server/test/*.test.js
 import fs from 'fs';
 import path from 'path';
+import { ON_MYSQL, dropTestDatabases } from './helpers';
 
 export interface Test { name: string; fn: () => unknown }
 export interface Suite { before?: () => Promise<void>; after?: () => Promise<void>; tests: Test[] }
@@ -26,6 +27,7 @@ export interface Suite { before?: () => Promise<void>; after?: () => Promise<voi
     }
     if (suite.after) await suite.after();
   }
-  console.log(`\n${pass} passed, ${fail} failed`);
+  if (ON_MYSQL) console.log(`\n(MySQL: dropped ${await dropTestDatabases()} test databases)`);
+  console.log(`\n${pass} passed, ${fail} failed${ON_MYSQL ? ' on MySQL' : ''}`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

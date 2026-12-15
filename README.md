@@ -1,4 +1,4 @@
-# Livestock IIMS 2.0: Phase 1 + Phase 2 build
+# Livestock IIMS 2.0
 
 This is an offline livestock management system made of three applications that share one local server:
 
@@ -15,16 +15,41 @@ Everything runs on one computer or LAN server. There are no CDNs or cloud servic
 
 - **Node.js 12.22 or later.** The build targets the legacy Node 12 line; newer versions also work.
 - The code is **TypeScript**, compiled with TypeScript 4.9 (which runs on Node 12). Compiled output goes to `server/dist/`.
-- **One database, `livestock`, defined by one schema file: [server/livestock.sql](server/livestock.sql).** By default it runs on embedded SQLite (sql.js, WebAssembly) in a single file, `server/data/livestock.sqlite`, so no database server is needed. MySQL 5.6 or later is optional (see below).
+- **One database, `livestock`, defined by one schema file: [server/livestock.sql](server/livestock.sql).** Production installs run it on **MySQL 5.6 or later (or MariaDB 10.x)**. For a single standalone computer, the embedded engine (SQLite via sql.js, in the file `server/data/livestock.sqlite`) needs no database server.
 
 ## Install
 
 ```bash
 npm install          # on a machine with internet access (includes the TypeScript compiler)
-npm test             # builds, then runs the tests: security, acceptance tests, pedigree maths
+npm test             # builds, then runs the tests on the embedded engine
+npm run test:mysql   # the same suite on MySQL (see "Tests on MySQL" below)
 ```
 
 **Offline install:** run `npm install` on a connected machine with the same OS family, then copy the whole folder, including `node_modules/`, to the target server. No native modules are compiled, so the folder is portable between machines.
+
+## Set up the database (MySQL)
+
+Run this once. It needs a MySQL account that can create databases and users (usually `root`):
+
+```bash
+npm run setup:mysql -- --admin-user root [--admin-password ...] [--host 127.0.0.1] [--port 3306] [--database livestock] [--user iims]
+```
+
+The script:
+- creates the `livestock` database (utf8mb4)
+- creates the account `iims` for `localhost` and `127.0.0.1` with a random 24-character password and rights on that database only
+- tests the new account
+- writes the connection to `server/iims.config.json`
+
+Keep `server/iims.config.json` private. It is excluded from git. The script refuses to run again once MySQL is configured; pass `--force` to issue a new password.
+
+To set the database up by hand instead, create the database and an account yourself, then write `server/iims.config.json`:
+
+```json
+{ "db": { "driver": "mysql", "mysql": { "host": "127.0.0.1", "port": 3306, "user": "iims", "password": "...", "database": "livestock" } } }
+```
+
+Without a config file the server uses the embedded engine.
 
 ## Run
 
@@ -34,44 +59,42 @@ npm start            # compiles the TypeScript (npm run build), then starts the 
 
 `npm run build` compiles everything into `server/dist/`. `npm run typecheck` checks the types without writing any files.
 
-The server listens on `0.0.0.0:8080` by default and prints its LAN addresses. Open `http://<server>:8080/` for the portal.
+The server listens on `0.0.0.0:8080` by default and prints its LAN addresses and which database it uses. Open `http://<server>:8080/` for the portal. If MySQL cannot be reached or refuses the login, the server stops with a message that names the cause.
 
 **First login.** On first start the server creates the `admin` account with a random password. The password is printed to the console and written to `server/data/INITIAL_ADMIN_PASSWORD.txt`. You must change it when you first sign in. Delete the file afterwards.
 
-### Configuration (environment variables)
+**Initial setup.** A new installation is empty. After the first sign-in, the server console opens **Initial Setup**. There the Administrator records, once:
+- the system and site name, and the time zone
+- the format of licensed production unit IDs
+- the organization (the enterprise)
+- each farm with its licensed production unit
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `IIMS_HOST` | `0.0.0.0` | Listen address. Use `127.0.0.1` on a standalone computer. |
-| `IIMS_PORT` | `8080` | HTTP and WebSocket port |
-| `IIMS_DATA_DIR` | `server/data` | Embedded database file (`livestock.sqlite`) and the initial-password file |
-| `IIMS_BACKUP_DIR` | `<data dir>/backups` | Backup sets |
-| `IIMS_DB` | *(sqlite)* | Set to `mysql` to use MySQL |
-| `IIMS_MYSQL_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_DATABASE` | `127.0.0.1` / `3306` / `iims` / *(empty)* / `livestock` | MySQL connection |
+Everything is checked before anything is written. Afterwards, manage farms in ERP, production units in MES, and staff accounts in **Security & Users**. Give veterinarians, nutritionists and breeding staff their specialty, because their approvals depend on it.
+
+Then:
+- register animals in MES
+- register devices in CPS; gateways post readings to `POST /api/cps/events`
+- schedule backups in **Backup & Restore**
+
+### Configuration
+
+Settings come from three sources. Each one overrides the one before it:
+1. built-in defaults
+2. `server/iims.config.json` (or the file named by `IIMS_CONFIG`)
+3. environment variables
+
+| Config file key | Variable | Default | Meaning |
+|---|---|---|---|
+| `host` | `IIMS_HOST` | `0.0.0.0` | Listen address. Use `127.0.0.1` on a standalone computer. |
+| `port` | `IIMS_PORT` | `8080` | HTTP and WebSocket port |
+| `dataDir` | `IIMS_DATA_DIR` | `server/data` | Embedded database file and the initial-password file |
+| `backupDir` | `IIMS_BACKUP_DIR` | `<data dir>/backups` | Backup sets |
+| `db.driver` | `IIMS_DB` | `sqlite` | `mysql` or `sqlite` |
+| `db.mysql.*` | `IIMS_MYSQL_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_DATABASE` | `127.0.0.1` / `3306` / `iims` / *(empty)* / `livestock` | MySQL connection |
+
+Relative paths in the config file are resolved from the project folder.
 
 Settings that users change at runtime are edited in **Server console → System Settings**. These include the site name, the backup time and retention, session length, and the production unit ID pattern.
-
-## Demo data and device simulator
-
-These scripts are for evaluation only. All of the data they create is fictitious.
-
-```bash
-npm run seed             # stop the server first; refuses if animals already exist
-npm start
-# in another terminal: an account with CPS write access
-IIMS_USER=admin IIMS_PASSWORD=... npm run simulate -- --url http://127.0.0.1:8080
-```
-
-The seed creates:
-- 2 production units and 2 farms
-- 90 live animals with a 4-generation pedigree, including 12 pedigree-only ancestors
-- 3 open duplicate flags
-- feed stock
-- 6 devices with a day of readings
-
-The simulator posts readings the way a real gateway would. If you stop the server, the simulator buffers the readings. When the server is back, it resends them as one batch. Duplicates are not created, because each reading carries a stable `event_uid`.
-
-To keep demo data apart from real data, use a separate data directory. For example: `IIMS_DATA_DIR=./server/demo-data npm run seed`.
 
 ## The database: livestock.sql
 
@@ -87,14 +110,16 @@ Each table name starts with its owner's prefix:
 
 Each application gets a database handle that rejects any SQL naming another application's table. ERP, MES and CPS therefore cannot read or write each other's data (ARCH-01).
 
-### MySQL mode
+### Tests on MySQL
 
 ```bash
-mysql -u root -p < server/livestock.sql      # optional: the server also creates the database on start
-IIMS_DB=mysql IIMS_MYSQL_USER=iims IIMS_MYSQL_PASSWORD=... npm start
+npm run test:mysql
 ```
 
-The MySQL user needs rights to create the `livestock` database and its tables, unless they already exist. **The MySQL engine has not been tested against a live MySQL server.** Validate it before production use.
+The suite needs a MySQL account that can create and drop databases. By default it uses `root` with no password on `127.0.0.1:3306`; set `IIMS_TEST_MYSQL_HOST` / `_PORT` / `_USER` / `_PASSWORD` to change that.
+- Each suite uses its own database, named `livestock_test_*`.
+- All of them are dropped at the end of the run.
+- The `livestock` database is never touched.
 
 ## How the requirements are met
 
@@ -122,7 +147,7 @@ The MySQL user needs rights to create the `livestock` database and its tables, u
   - A package from an untrusted signer is refused unless an Administrator trusts its key.
   - Import is idempotent and never overwrites existing records. Conflicting records are reported instead of being applied.
 
-**MES Phase 2: precision nutrition** (`mes/api/nutrition*.ts`, `lp.ts`)
+**MES: precision nutrition** (`mes/api/nutrition*.ts`, `lp.ts`)
 - **NUT-01 requirements.** Versioned standards: NASEM 2016 / NRC 2000 beef growing equations (`NASEM-BEEF-2016/growing-v1`), plus a manual standard. Each saved requirement keeps its inputs and results.
 - **NUT-02 ingredient library.** Dry-matter composition, price, stock and inclusion limits. Every change bumps the version and is audited.
 - **NUT-03 least-cost formulation.** A linear program (two-phase simplex, in `lp.ts`) on a dry-matter basis.
@@ -133,7 +158,7 @@ The MySQL user needs rights to create the `livestock` database and its tables, u
   - The mixer capacity (`mixer_capacity_kg` setting) is enforced.
   - A user with the *nutrition* specialty, other than the prescriber, must approve. Approval supersedes the target's previous prescription.
 
-**MES Phase 2: genetic evaluation and mating** (`mes/api/genetics*.ts`, `blup.ts`, `mating.ts`, `flow.ts`)
+**MES: genetic evaluation and mating** (`mes/api/genetics*.ts`, `blup.ts`, `mating.ts`, `flow.ts`)
 - **Phenotypes.** Phenotypes are kept per trait with a contemporary group (by default the production group and year). ADG is derived from the weighings by regression.
 - **GEN-01 pedigree BLUP animal model.** Henderson's A⁻¹ with inbreeding, solved by preconditioned conjugate gradients.
   - Reliabilities are exact up to 2,000 animals, approximate above that. The method is recorded with each run.
@@ -216,14 +241,15 @@ server/livestock.sql   database schema (single source of truth)
 server/src/      config, app wiring, db (schema reader, engines, ownership guard), core (auth, audit, settings, backup, ws)
 server/web/      server console UI (app.ts)
 server/shared/   UI framework (iims.ts), styles, portal page (served at /shared)
-server/scripts/  seed-demo, device-simulator
+server/scripts/  setup-mysql (database and account setup)
+server/iims.config.json   local configuration (written by setup:mysql; not in git)
 server/tsconfig.json, server/tsconfig.web.json   back-end and browser builds
 server/dist/     compiled JavaScript (generated by npm run build)
 server/test/     test runner and suites
-server/data/     livestock.sqlite and backups (created on first start)
+server/data/     backups, initial-password file, embedded database if used (created on first start)
 ```
 
-## Scope of this build (Phase 1 + Phase 2 part)
+## Scope of version 2.0
 
 **Working:**
 - everything listed under "How the requirements are met"
@@ -241,12 +267,12 @@ server/data/     livestock.sqlite and backups (created on first start)
 
 ## Known limitations
 
-- The embedded store keeps the database in memory and rewrites `livestock.sqlite` after each write. This is fine for a farm-scale dataset (tens of thousands of animals). For larger installs, use MySQL.
-- The MySQL engine is untested, as noted above.
+- The embedded store keeps the database in memory and rewrites `livestock.sqlite` after each write. Use it only on a single standalone computer; use MySQL for a LAN server.
+- The MySQL engine is tested on MariaDB 10.4. Other MySQL 5.6+ servers are expected to work but have not been tested.
 - Backups made before the single-database change (one `.sqlite` file per domain) cannot be restored into the `livestock` database.
 - The UI is English only, with no i18n yet.
 - Genetic evaluation is single-trait, with one record per animal (the latest). Repeatability and multi-trait models are not included yet.
 - Nutrient requirement equations cover growing beef cattle. Other species and classes use the manual standard.
-- The demo feed values are typical book values for illustration only.
-- Devices must post over HTTP/JSON, either directly or through a gateway. Direct serial and fieldbus drivers are planned for Phase 4.
+- Feed nutrient values must be entered from your own feed analyses or supplier sheets.
+- Devices must post over HTTP/JSON, either directly or through a gateway. Direct serial and fieldbus drivers are planned for a later release.
 - On some Windows/Node 12 builds the OS does not report CPU idle time. In that case the console shows the CPU as "–".

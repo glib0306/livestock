@@ -27,8 +27,11 @@
 
   // ================================================================== Dashboard
   async function dashboard(el: HTMLElement) {
+    const st = await get<SetupStatus>('/system/setup');
+    if (!st.completed && admin()) { I.go('setup'); return; }
     const s = await get('/system/status');
     el.appendChild(I.pageHead('server', 'Server Dashboard', `${s.system_name} backend server: central platform for ERP, MES and CPS`));
+    if (!st.completed) el.appendChild(h('div', { class: 'note warn', style: { marginBottom: '12px' } }, 'Initial setup has not been completed. An Administrator must record the organization and farms first.'));
     el.appendChild(h('div', { class: 'kpis' },
       kpi('Server Status', 'RUNNING', 'server', 'green'), kpi('Deployment', 'LOCAL / OFFLINE', 'shield', 'blue'),
       kpi('LAN Clients', fmt.num(s.clients), 'wifi', 'purple'), kpi('Uptime', fmt.dur(s.uptime_s), 'clock', 'teal'),
@@ -55,7 +58,7 @@
     el.appendChild(I.pageHead('layers', 'Services', 'Backend services for ERP, MES and CPS'));
     el.appendChild(h('div', { class: 'kpis' }, kpi('Running', fmt.num(s.filter((x) => x.status === 'running').length), 'play', 'green'), kpi('Stopped', fmt.num(s.filter((x) => x.status === 'stopped').length), 'x', 'red'), kpi('Total', fmt.num(s.length), 'layers', 'blue')));
     el.appendChild(panel('Service Status', 'gear', table([{ label: 'Service', render: (x) => h('b', null, x.name) }, { label: 'Type', key: 'type' }, { label: 'Port', key: 'port' }, { label: 'Status', render: (x) => statusBadge(x.status) }, { label: 'Detail', key: 'detail' }], s)));
-    el.appendChild(h('div', { class: 'note mt' }, 'All services run inside one Node.js process started with “npm start”. Run it as a Windows service (for example with NSSM) so it starts with the computer. The AI engine is a separate Python worker planned for Phase 2+, so core transactions never depend on it (ARCH-04).'));
+    el.appendChild(h('div', { class: 'note mt' }, 'All services run inside one Node.js process started with “npm start”. Run it as a Windows service (for example with NSSM) so it starts with the computer. An AI engine, when installed, runs as a separate worker, so core transactions never depend on it (ARCH-04).'));
   }
 
   // ================================================================== API & WebSocket
@@ -254,10 +257,78 @@
       panel('Offline operation', 'shield', h('div', { class: 'list-rows' }, ['No cloud APIs, telemetry or internet access required', 'All UI assets are served locally (no CDNs)', 'Dependencies are vendored in node_modules for offline install', 'Signed offline packages for higher-unit transfer'].map((t) => h('div', null, h('span', { style: { color: 'var(--good)' } }, I.icon('check', 16)), h('span', { class: 'grow' }, t)))))));
   }
 
+  // ================================================================== Initial setup
+  interface SetupStatus { completed: boolean; system_name: string; site_name: string; time_zone: string; reg_unit_code_pattern: string; users: number; organizations: number; farms: number; production_units: number }
+  async function setup(el: HTMLElement) {
+    const s = await get<SetupStatus>('/system/setup');
+    el.appendChild(I.pageHead('check', 'Initial Setup', 'Record the organization, its farms and their licensed production units'));
+    if (s.completed) {
+      el.appendChild(panel('Setup complete', 'check', h('div', null,
+        h('p', null, `${fmt.num(s.organizations)} organization unit(s), ${fmt.num(s.farms)} farm(s) and ${fmt.num(s.production_units)} production unit(s) are registered.`),
+        h('p', { class: 'muted' }, 'Add more farms in ERP → Organization & Farms, and more production units in MES → Production Units. Add staff accounts in Security & Users.'),
+        h('p', null, h('a', { href: '/erp/' }, 'Open ERP →'), ' · ', h('a', { href: '/mes/' }, 'Open MES →'), ' · ', h('a', { href: '#/security' }, 'Security & Users →')))));
+      return;
+    }
+    if (!admin()) { el.appendChild(panel('Setup pending', 'alert', h('p', null, 'An Administrator must complete the initial setup before the system is used.'))); return; }
+    const general = I.formFields([
+      { name: 'system_name', label: 'System name', required: true }, { name: 'site_name', label: 'Site name', required: true, placeholder: 'e.g. Northern Ranch' },
+      { name: 'time_zone', label: 'Time zone (display)', placeholder: 'UTC+08:00' },
+      { name: 'reg_unit_code_pattern', label: 'Licensed unit ID format (regular expression)', help: 'Default ^\\d{9}$ — nine digits, e.g. 025983460' }], s);
+    const org = I.formFields([
+      { name: 'code', label: 'Code', required: true, placeholder: 'ENT-01' }, { name: 'name', label: 'Legal name', required: true },
+      { name: 'contact', label: 'Contact' }, { name: 'address', label: 'Address' }, { name: 'description', label: 'Description', type: 'textarea', full: true }]);
+    const farmFields = (): IIMS.Field[] => [
+      { type: 'section', label: 'Farm' }, { name: 'code', label: 'Farm code', required: true }, { name: 'name', label: 'Farm name', required: true },
+      { name: 'farm_type', label: 'Farm type', type: 'select', placeholder: '—', options: ['Dairy', 'Beef Production', 'Breeding', 'Fattening', 'Mixed', 'Other'] },
+      { name: 'manager', label: 'Manager' }, { name: 'phone', label: 'Phone' }, { name: 'address', label: 'Address' },
+      { name: 'area_ha', label: 'Area (ha)', type: 'number', min: 0, step: 'any' }, { name: 'capacity', label: 'Capacity (head)', type: 'number', min: 0 },
+      { type: 'section', label: 'Licensed production unit (MES)' }, { name: 'unit_code', label: 'Licensed unit ID', required: true, placeholder: '025983460' },
+      { name: 'unit_name', label: 'Unit name', required: true }, { name: 'species', label: 'Main species', type: 'select', placeholder: '—', options: ['Cattle', 'Sheep', 'Goat', 'Pig', 'Other'] }];
+    const farms: { form: IIMS.Form; box: HTMLElement }[] = [];
+    const farmList = h('div');
+    const renumber = () => farms.forEach((f, i) => { (f.box.querySelector('.farm-title') as HTMLElement).textContent = `Farm ${i + 1}`; });
+    const addFarm = () => {
+      const form = I.formFields(farmFields());
+      const box: HTMLElement = h('div', { class: 'panel', style: { marginTop: '12px', padding: '14px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center' } }, h('b', { class: 'farm-title grow' }), btn('Remove', 'x', () => {
+          if (farms.length === 1) { toast('At least one farm is required', 'warn'); return; }
+          farms.splice(farms.findIndex((x) => x.box === box), 1); box.remove(); renumber();
+        }, 'sm')), form.el);
+      farms.push({ form, box }); farmList.appendChild(box); renumber();
+    };
+    addFarm();
+    const err = h('div', { class: 'err', role: 'alert' });
+    const submit = async () => {
+      err.textContent = '';
+      const g = general.read(); const o = org.read();
+      const body = Object.assign({}, g, { organization: o, farms: farms.map((f) => {
+        const v = f.form.read();
+        return { code: v.code, name: v.name, farm_type: v.farm_type, manager: v.manager, phone: v.phone, address: v.address, area_ha: v.area_ha, capacity: v.capacity, unit: { unit_code: v.unit_code, name: v.unit_name, species: v.species } };
+      }) });
+      try {
+        await api('POST', '/system/setup', body);
+        toast('Initial setup complete', 'good'); I.refresh();
+      } catch (e) {
+        const d = (e as Error & { data?: { errors?: string[] } }).data;
+        err.textContent = d && d.errors && d.errors.length > 1 ? d.errors.join(' · ') : (e as Error).message;
+      }
+    };
+    const skip = async () => {
+      if (!(await I.confirm('Skip initial setup', 'You can then create the organization, farms and production units yourself in ERP and MES.', 'Skip'))) return;
+      try { await api('POST', '/system/setup', { skip: true }); I.refresh(); } catch (e) { err.textContent = (e as Error).message; }
+    };
+    el.appendChild(h('div', { class: 'note warn' }, `This installation is empty: ${fmt.num(s.users)} user account(s), no organization yet. Complete the steps below once; afterwards manage everything in ERP and MES.`));
+    el.appendChild(h('div', { class: 'grid g2 mt' }, panel('1 · System', 'gear', general.el), panel('2 · Organization (enterprise)', 'layers', org.el)));
+    el.appendChild(h('div', { class: 'mt' }, panel('3 · Farms and production units', 'home', h('div', null,
+      h('p', { class: 'muted', style: { marginTop: 0 } }, 'Each farm is linked to one licensed production unit; animals, feeding and health records in MES belong to that unit.'),
+      farmList, h('div', { style: { marginTop: '12px' } }, btn('Add another farm', 'plus', addFarm))))));
+    el.appendChild(h('div', { class: 'mt' }, err, h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px' } }, btn('Complete setup', 'check', submit, 'primary'), btn('Skip for now', null, skip))));
+  }
+
   const aiPage = (el: HTMLElement) => {
     el.appendChild(I.pageHead('brain', 'AI & Models Management', 'Local model training, evaluation, deployment and inference'));
     el.appendChild(h('div', { class: 'kpis' }, kpi('AI Engine', 'Not installed', 'brain', 'purple'), kpi('Deployed Models', '0', 'layers', 'blue'), kpi('Training Jobs', '0', 'activity', 'teal')));
-    el.appendChild(I.planned('AI & Models console', 'Phase 2 onward', 'ARCH-03, AIM-01..08, VAL-01..03', ['Model library with dataset, licence, checksum and hardware requirements', 'Local training with reproducible seeds; held-out evaluation against baselines', 'Approval-gated deployment and rollback; no promotion on training accuracy alone', 'Inference history, latency and drift monitoring']));
+    el.appendChild(I.planned('AI & Models console', 'a later release', 'ARCH-03, AIM-01..08, VAL-01..03', ['Model library with dataset, licence, checksum and hardware requirements', 'Local training with reproducible seeds; held-out evaluation against baselines', 'Approval-gated deployment and rollback; no promotion on training accuracy alone', 'Inference history, latency and drift monitoring']));
   };
 
   I.boot({
@@ -272,7 +343,8 @@
       { id: 'logs', label: 'Logs & Audit', icon: 'log', render: logs },
       { id: 'backup', label: 'Backup & Restore', icon: 'backup', render: backups },
       { id: 'settings', label: 'System Settings', icon: 'gear', render: settings },
-      { id: 'ai', label: 'AI & Models', icon: 'brain', tag: 'P2', render: aiPage }
+      { id: 'setup', label: 'Initial Setup', icon: 'check', render: setup },
+      { id: 'ai', label: 'AI & Models', icon: 'brain', render: aiPage }
     ]
   });
 })();

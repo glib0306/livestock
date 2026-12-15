@@ -3,7 +3,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import { startServer, STRONG, TestServer, Api, ApiResult } from './helpers';
+import { startServer, STRONG, TestServer, Api, ApiResult, ON_MYSQL } from './helpers';
 import { loadSchema, Domain, DOMAINS } from '../src/db/schema';
 import { foreignTable } from '../src/db';
 import type { Suite } from './run';
@@ -266,19 +266,24 @@ const suite: Suite = {
         fs.mkdirSync(dir);
         // Simulate a database created by an older schema: drop a column, restart, expect it back.
         const S3 = await startServer('mig', dir);
+        if (ON_MYSQL) await S3.ctx.db.engine.run('ALTER TABLE erp_org_units DROP COLUMN parent_id, DROP COLUMN status, DROP COLUMN description');
         await S3.close();
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const initSqlJs = require('sql.js');
-        const SQL = await initSqlJs();
-        const file = path.join(dir, 'livestock.sqlite');
-        const raw = new SQL.Database(fs.readFileSync(file));
-        raw.run('CREATE TABLE t_old AS SELECT id, code, name, unit_type, created_at FROM erp_org_units');
-        raw.run('DROP TABLE erp_org_units');
-        raw.run('ALTER TABLE t_old RENAME TO erp_org_units');
-        fs.writeFileSync(file, Buffer.from(raw.export())); raw.close();
+        if (!ON_MYSQL) {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const initSqlJs = require('sql.js');
+          const SQL = await initSqlJs();
+          const file = path.join(dir, 'livestock.sqlite');
+          const raw = new SQL.Database(fs.readFileSync(file));
+          raw.run('CREATE TABLE t_old AS SELECT id, code, name, unit_type, created_at FROM erp_org_units');
+          raw.run('DROP TABLE erp_org_units');
+          raw.run('ALTER TABLE t_old RENAME TO erp_org_units');
+          fs.writeFileSync(file, Buffer.from(raw.export())); raw.close();
+        }
         const S4 = await startServer('mig', dir);
         try {
-          const cols = (await S4.ctx.db.engine.all('PRAGMA table_info(erp_org_units)')).map((c) => c.name);
+          const cols = (ON_MYSQL
+            ? await S4.ctx.db.engine.all("SELECT column_name AS name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'erp_org_units'")
+            : await S4.ctx.db.engine.all('PRAGMA table_info(erp_org_units)')).map((c) => c.name);
           for (const c of ['parent_id', 'status', 'description']) assert.ok(cols.includes(c), `${c} re-added`);
           const log = await S4.ctx.db.sys.all("SELECT detail FROM sys_audit_log WHERE action = 'schema.migrate'");
           assert.ok(log.length === 1 && /erp_org_units.parent_id/.test(log[0].detail));

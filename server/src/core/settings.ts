@@ -2,7 +2,8 @@ import type { Queryable } from '../db';
 
 const DEFAULTS: Record<string, string> = {
   system_name: 'Livestock IIMS',
-  site_name: 'Main Farm',
+  site_name: '',
+  setup_completed: '0',
   time_zone: 'UTC+08:00',
   backup_auto: '1',
   backup_time: '02:00',

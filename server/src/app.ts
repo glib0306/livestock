@@ -103,7 +103,7 @@ export async function createApp(config: Config, opts: { quiet?: boolean } = {}):
     { name: 'CPS → MES Forwarder', type: 'Background worker', status: forwarderTimer ? 'running' : 'stopped', detail: forwarderLast ? `last cycle ${new Date(forwarderLast.at).toLocaleTimeString('en-GB')} (server time)` : 'idle' },
     { name: 'Backup Scheduler', type: 'Background worker', status: backup.schedulerState().running ? 'running' : 'stopped', detail: settings.get('backup_auto') === '1' ? `daily at ${settings.get('backup_time')}` : 'automatic backup disabled' },
     { name: 'Database', type: config.db.driver === 'mysql' ? 'MySQL' : 'Embedded SQLite (sql.js)', status: 'running', detail: `${db.schema.database}: ${db.schema.tables.length} tables (schema: livestock.sql)` },
-    { name: 'AI Engine', type: 'Python worker', status: 'not installed', detail: 'Planned for Phase 2+ (SRS §11-12)' }
+    { name: 'AI Engine', type: 'Python worker', status: 'not installed', detail: 'Optional component, not installed (SRS §11-12)' }
   ];
 
   const ctx: Ctx = { config, db, bus, audit, settings, auth, mes, nutrition, genetics, mating, health, repro, transfer, cps, erp, backup, hub, services, startedAt, version: VERSION };

@@ -190,6 +190,71 @@ export function systemRoutes(ctx: Ctx): Router {
   r.delete('/backups/:name', ah(async (req, res) => res.json(await backup.remove(req.params.name, u(req)))));
 
   // ------------------------------------------------------------ settings
+  // ---------------------------------------------------------------- first-run setup
+  // A new installation starts empty. An Administrator records the organization, its
+  // farms and their licensed production units once; ERP and MES own the records, this
+  // only calls their services (ARCH-01).
+  const setupDone = () => settings.get('setup_completed') === '1';
+  r.get('/setup', ah(async (req, res) => {
+    const c = async (sql: string) => Number((await sys.get(sql))!.c);
+    res.json({
+      completed: setupDone(), system_name: settings.get('system_name'), site_name: settings.get('site_name'), time_zone: settings.get('time_zone'),
+      reg_unit_code_pattern: settings.get('reg_unit_code_pattern'),
+      users: await c('SELECT COUNT(*) AS c FROM sys_users'),
+      organizations: (await ctx.erp.orgTree()).length, farms: (await ctx.erp.listFarms()).length, production_units: (await ctx.mes.listUnits()).length
+    });
+  }));
+  r.post('/setup', ah(async (req, res) => {
+    if (req.user.role !== 'Administrator') throw httpErr(403, 'Only an Administrator can run the initial setup');
+    if (setupDone()) throw httpErr(409, 'Initial setup is already complete; use the ERP and MES screens to add more');
+    const b = req.body || {};
+    if (b.skip === true) {
+      await settings.set('setup_completed', '1');
+      await audit({ module: 'System', action: 'setup.skip', username: u(req) });
+      res.json({ completed: true, skipped: true }); return;
+    }
+    const str = (v: unknown) => (v == null ? '' : String(v).trim());
+    const errors: string[] = [];
+    if (!str(b.system_name)) errors.push('System name is required');
+    if (!str(b.site_name)) errors.push('Site name is required');
+    const org = b.organization || {};
+    if (!str(org.code) || !str(org.name)) errors.push('Organization code and name are required');
+    const pattern = str(b.reg_unit_code_pattern) || String(settings.get('reg_unit_code_pattern'));
+    let re: RegExp | null = null;
+    try { re = new RegExp(pattern); } catch (_) { errors.push('Invalid production unit code pattern'); }
+    const farms = Array.isArray(b.farms) ? b.farms : [];
+    if (!farms.length) errors.push('Add at least one farm with its production unit');
+    const seen = new Set<string>();
+    const units = await ctx.mes.listUnits(); const existingFarms = await ctx.erp.listFarms();
+    farms.forEach((f: Record<string, unknown>, i: number) => {
+      const n = `Farm ${i + 1}`; const un = (f.unit || {}) as Record<string, unknown>;
+      if (!str(f.code) || !str(f.name)) errors.push(`${n}: code and name are required`);
+      if (!str(un.unit_code) || !str(un.name)) errors.push(`${n}: production unit code and name are required`);
+      else if (re && !re.test(str(un.unit_code))) errors.push(`${n}: production unit code ${str(un.unit_code)} does not match ${pattern}`);
+      for (const k of [`farm:${str(f.code)}`, `unit:${str(un.unit_code)}`]) { if (seen.has(k)) errors.push(`${n}: ${k.replace(':', ' code ')} is used twice`); seen.add(k); }
+      if (units.some((x) => x.unit_code === str(un.unit_code))) errors.push(`${n}: production unit ${str(un.unit_code)} already exists`);
+      if (existingFarms.some((x) => x.code === str(f.code))) errors.push(`${n}: farm code ${str(f.code)} already exists`);
+      for (const k of ['area_ha', 'capacity']) if (f[k] != null && f[k] !== '' && !(Number(f[k]) >= 0)) errors.push(`${n}: ${k} must be a positive number`);
+    });
+    if (errors.length) throw httpErr(400, errors[0], { errors });
+
+    const user = u(req);
+    for (const k of ['system_name', 'site_name', 'time_zone']) if (str(b[k])) await settings.set(k, str(b[k]));
+    await settings.set('reg_unit_code_pattern', pattern);
+    const enterprise = (await ctx.erp.saveOrg(null, { code: str(org.code), name: str(org.name), unit_type: 'Enterprise', contact: str(org.contact) || null, address: str(org.address) || null, description: str(org.description) || null }, user))!;
+    const created: { farm: string; unit: string }[] = [];
+    for (const f of farms) {
+      const un = f.unit || {};
+      await ctx.mes.createUnit({ unit_code: str(un.unit_code), name: str(un.name), species: str(un.species) || null }, user);
+      await ctx.erp.saveFarm(null, { code: str(f.code), name: str(f.name), org_unit_id: enterprise.id, farm_type: str(f.farm_type) || null, manager: str(f.manager) || null,
+        phone: str(f.phone) || null, address: str(f.address) || null, area_ha: f.area_ha, capacity: f.capacity, production_unit_code: str(un.unit_code), description: str(f.description) || null }, user);
+      created.push({ farm: str(f.code), unit: str(un.unit_code) });
+    }
+    await settings.set('setup_completed', '1');
+    await audit({ module: 'System', action: 'setup.complete', username: user, detail: { organization: str(org.code), farms: created } });
+    res.status(201).json({ completed: true, organization: enterprise, farms: created });
+  }));
+
   r.get('/settings', (req, res) => res.json(settings.publicAll()));
   r.put('/settings', ah(async (req, res) => {
     const allowed = ['system_name', 'site_name', 'time_zone', 'backup_auto', 'backup_time', 'backup_keep', 'session_minutes', 'reg_unit_code_pattern', 'mixer_capacity_kg'];
