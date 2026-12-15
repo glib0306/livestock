@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Livestock IIMS</title>
+  <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/shared/iims.css">
+  <style>
+    .portal { min-height: 100vh; background: linear-gradient(135deg, #061226, #0b2a4f); color: #e6efff; display: grid; place-items: center; padding: 30px; }
+    .portal h1 { font-size: 30px; } .portal p { color: #9fb4d6; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 26px; width: min(1000px, 100%); }
+    .card { display: block; text-decoration: none; color: inherit; border-radius: 14px; padding: 22px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); transition: transform .12s, border-color .12s; }
+    .card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.35); }
+    .card b { display: block; font-size: 22px; margin: 10px 0 4px; } .card span { color: #a8bad8; font-size: 13px; }
+    .c-erp { border-top: 4px solid #1a73e8; } .c-mes { border-top: 4px solid #1f9d55; } .c-cps { border-top: 4px solid #36c5f0; } .c-srv { border-top: 4px solid #9b6bf0; }
+  </style>
+</head>
+<body>
+  <div class="portal">
+    <div style="width: min(1000px, 100%)">
+      <h1>Livestock IIMS</h1>
+      <p>Integrated Information &amp; Management System: offline precision livestock management on a local server.</p>
+      <div class="cards">
+        <a class="card c-erp" href="/erp/"><b>ERP</b><span>Enterprise Resource Planning: organization, farms, feed &amp; material, business resources.</span></a>
+        <a class="card c-mes" href="/mes/"><b>MES</b><span>Manufacturing Execution: registration, production groups, pedigree, official records, data transfer.</span></a>
+        <a class="card c-cps" href="/cps/"><b>CPS</b><span>Cyber-Physical System: devices, identification, weighing and data acquisition.</span></a>
+        <a class="card c-srv" href="/server/"><b>Server Console</b><span>Services, database, users &amp; security, logs &amp; audit, backup &amp; restore.</span></a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

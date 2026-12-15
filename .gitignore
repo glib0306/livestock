@@ -1,0 +1,17 @@
+# dependencies and build output
+node_modules/
+server/dist/
+# runtime data: database, backups, generated admin password, keys
+server/data/
+*.sqlite
+*.sqlite-journal
+INITIAL_ADMIN_PASSWORD.txt
+*.pem
+*.key
+.env
+# editor / OS
+.vscode/
+.idea/
+*.log
+Thumbs.db
+.DS_Store

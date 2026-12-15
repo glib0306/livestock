@@ -1,0 +1,18 @@
+{
+  // Browser UI: plain scripts (no module loader, works offline). shared/iims.ts declares
+  // the global IIMS namespace; each app.ts is a self-contained closure that uses it.
+  // Output: server/dist/web/<same path>.js, served at the same URL as the source folder.
+  "compilerOptions": {
+    "target": "ES2017",
+    "module": "none",
+    "lib": ["ES2017", "DOM", "DOM.Iterable"],
+    "types": [],
+    "rootDir": "..",
+    "outDir": "dist/web",
+    "strict": true,
+    "noImplicitReturns": true,
+    "sourceMap": true,
+    "newLine": "lf"
+  },
+  "include": ["shared/**/*.ts", "web/**/*.ts", "../erp/web/**/*.ts", "../mes/web/**/*.ts", "../cps/web/**/*.ts"]
+}
